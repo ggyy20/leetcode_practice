@@ -15,11 +15,11 @@ export const problems: Problem[] = [
 负贡献时及时丢弃前缀。`,
     complexity: { time: "O(n)", space: "O(1)" },
     code: [
-      { language: "java", code: `class Solution {\n    public int maxSubArray(int[] nums) {\n        int cur = nums[0], best = nums[0];\n        for (int i = 1; i < nums.length; i++) {\n            cur = Math.max(nums[i], cur + nums[i]);\n            best = Math.max(best, cur);\n        }\n        return best;\n    }\n}` },
-      { language: "python", code: `class Solution:\n    def maxSubArray(self, nums: list[int]) -> int:\n        cur = best = nums[0]\n        for x in nums[1:]:\n            cur = max(x, cur + x)\n            best = max(best, cur)\n        return best` },
-      { language: "cpp", code: `class Solution {\npublic:\n    int maxSubArray(vector<int>& nums) {\n        int cur = nums[0], best = nums[0];\n        for (int i = 1; i < (int)nums.size(); ++i) {\n            cur = max(nums[i], cur + nums[i]);\n            best = max(best, cur);\n        }\n        return best;\n    }\n};` },
-      { language: "javascript", code: `const maxSubArray = function(nums) {\n    let cur = nums[0], best = nums[0];\n    for (let i = 1; i < nums.length; i++) {\n        cur = Math.max(nums[i], cur + nums[i]);\n        best = Math.max(best, cur);\n    }\n    return best;\n};` },
-      { language: "go", code: `func maxSubArray(nums []int) int {\n    cur, best := nums[0], nums[0]\n    for i := 1; i < len(nums); i++ {\n        if cur+nums[i] > nums[i] { cur += nums[i] } else { cur = nums[i] }\n        if cur > best { best = cur }\n    }\n    return best\n}` },
+      { language: "java", code: `class Solution {\n    public int maxSubArray(int[] nums) {\n        if (nums.length == 0) return 0;\n        int cur = nums[0], best = nums[0];\n        for (int i = 1; i < nums.length; i++) {\n            cur = Math.max(nums[i], cur + nums[i]);\n            best = Math.max(best, cur);\n        }\n        return best;\n    }\n}` },
+      { language: "python", code: `class Solution:\n    def maxSubArray(self, nums: list[int]) -> int:\n        if not nums: return 0\n        cur = best = nums[0]\n        for x in nums[1:]:\n            cur = max(x, cur + x)\n            best = max(best, cur)\n        return best` },
+      { language: "cpp", code: `class Solution {\npublic:\n    int maxSubArray(vector<int>& nums) {\n        if (nums.empty()) return 0;\n        int cur = nums[0], best = nums[0];\n        for (int i = 1; i < (int)nums.size(); ++i) {\n            cur = max(nums[i], cur + nums[i]);\n            best = max(best, cur);\n        }\n        return best;\n    }\n};` },
+      { language: "javascript", code: `const maxSubArray = function(nums) {\n    if (!nums.length) return 0;\n    let cur = nums[0], best = nums[0];\n    for (let i = 1; i < nums.length; i++) {\n        cur = Math.max(nums[i], cur + nums[i]);\n        best = Math.max(best, cur);\n    }\n    return best;\n};` },
+      { language: "go", code: `func maxSubArray(nums []int) int {\n    if len(nums) == 0 { return 0 }\n    cur, best := nums[0], nums[0]\n    for i := 1; i < len(nums); i++ {\n        if cur+nums[i] > nums[i] { cur += nums[i] } else { cur = nums[i] }\n        if cur > best { best = cur }\n    }\n    return best\n}` },
     ],
   },
   {
