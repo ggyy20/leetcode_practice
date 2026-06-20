@@ -1,11 +1,13 @@
 import { Link } from "react-router-dom";
+import { useMemo } from "react";
 import { ArrowRight, Sparkles, Code2, GitBranch } from "lucide-react";
 import { categories } from "@/data/categories";
 import { allProblems } from "@/data/problems";
 import { useLearningStore } from "@/store/useLearningStore";
 
 export default function Home() {
-  const learnedSet = new Set(useLearningStore((s) => s.learned));
+  const learned = useLearningStore((s) => s.learned);
+  const learnedSet = useMemo(() => new Set(learned), [learned]);
   const total = allProblems.length;
   const learnedCount = allProblems.filter((p) => learnedSet.has(p.id)).length;
   const progress = total ? learnedCount / total : 0;

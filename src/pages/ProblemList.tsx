@@ -15,7 +15,8 @@ const DIFFICULTIES: { key: Difficulty; label: string }[] = [
 
 export default function ProblemList() {
   const [params, setParams] = useSearchParams();
-  const learnedSet = new Set(useLearningStore((s) => s.learned));
+  const learned = useLearningStore((s) => s.learned);
+  const learnedSet = useMemo(() => new Set(learned), [learned]);
 
   const category = (params.get("category") as CategoryKey | null) ?? null;
   const difficulty = (params.get("difficulty") as Difficulty | null) ?? null;
