@@ -1,32 +1,64 @@
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Circle, ExternalLink, Hash, Clock, HardDrive } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Circle,
+  ExternalLink,
+  Hash,
+  Clock,
+  HardDrive,
+} from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { allProblems, problemById } from "@/data/problems";
+import {
+  allProblems,
+  problemById,
+  loadProblemDetail,
+  isDetailed,
+  makePlaceholder,
+} from "@/data/problems";
 import { categoryMap } from "@/data/categories";
-import type { Language } from "@/data/types";
+import type { Language, ProblemDetail as ProblemDetailData } from "@/data/types";
 import DifficultyBadge from "@/components/DifficultyBadge";
 import CodeTabs from "@/components/CodeTabs";
 import CollapsiblePanel from "@/components/CollapsiblePanel";
 import CodeEditor from "@/components/CodeEditor";
 import { useLearningStore } from "@/store/useLearningStore";
+import { useShallow } from "zustand/react/shallow";
 
 const defaultPanelVisibility = { approach: true, code: true } as const;
 
 export default function ProblemDetail() {
   const { id } = useParams();
   const numericId = Number(id);
-  const problem = problemById.get(numericId);
+  const meta = problemById.get(numericId);
   const navigate = useNavigate();
 
-  const learnedSet = useLearningStore((s) => s.learned);
-  const toggleLearned = useLearningStore((s) => s.toggleLearned);
-  const togglePanel = useLearningStore((s) => s.togglePanel);
-  const panelVisibilityRaw = useLearningStore((s) => s.panelVisibility[numericId]);
-  const panelVisibility = panelVisibilityRaw ?? defaultPanelVisibility;
-  const setDraft = useLearningStore((s) => s.setDraft);
-  const drafts = useLearningStore((s) => s.drafts[numericId]);
+  const {
+    learned,
+    toggleLearned,
+    togglePanel,
+    panelVisibility: panelVisibilityMap,
+    setDraft,
+    drafts,
+  } = useLearningStore(
+    useShallow((s) => ({
+      learned: s.learned,
+      toggleLearned: s.toggleLearned,
+      togglePanel: s.togglePanel,
+      panelVisibility: s.panelVisibility,
+      setDraft: s.setDraft,
+      drafts: s.drafts,
+    })),
+  );
+
+  const learnedSet = useMemo(() => new Set(learned), [learned]);
+  const panelVisibility = panelVisibilityMap[numericId] ?? defaultPanelVisibility;
+
+  const [detail, setDetail] = useState<ProblemDetailData | null>(null);
+  const [loading, setLoading] = useState(false);
 
   const [activeLang, setActiveLang] = useState<Language>("java");
   const [editorLang, setEditorLang] = useState<Language>("java");
@@ -38,29 +70,46 @@ export default function ProblemDetail() {
     setEditorLang("java");
   }, [numericId]);
 
+  // 异步加载题目详情
+  useEffect(() => {
+    if (!meta) return;
+    setLoading(true);
+    setDetail(null);
+    let cancelled = false;
+    loadProblemDetail(numericId, meta.category).then((d) => {
+      if (!cancelled) {
+        setDetail(d);
+        setLoading(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [numericId, meta]);
+
   // 加载草稿或默认占位模板
   useEffect(() => {
-    if (!problem) return;
-    const draft = drafts?.[editorLang];
+    if (!meta) return;
+    const draft = drafts[numericId]?.[editorLang];
     if (draft != null) {
       setEditorValue(draft);
     } else {
-      setEditorValue(starterFor(editorLang, problem.title));
+      setEditorValue(starterFor(editorLang, meta.title));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editorLang, numericId]);
+  }, [editorLang, numericId, meta?.title]);
 
   const onEditorChange = (v: string) => {
     setEditorValue(v);
     setDraft(numericId, editorLang, v);
   };
 
-  const ordered = useMemo(() => allProblems, []);
-  const idx = ordered.findIndex((p) => p.id === numericId);
-  const prev = idx > 0 ? ordered[idx - 1] : null;
-  const next = idx >= 0 && idx < ordered.length - 1 ? ordered[idx + 1] : null;
+  const idx = allProblems.findIndex((p) => p.id === numericId);
+  const prev = idx > 0 ? allProblems[idx - 1] : null;
+  const next =
+    idx >= 0 && idx < allProblems.length - 1 ? allProblems[idx + 1] : null;
 
-  if (!problem) {
+  if (!meta) {
     return (
       <div className="container max-w-3xl mx-auto py-24 text-center">
         <p className="h-display text-3xl text-ink-100">找不到这道题</p>
@@ -70,9 +119,20 @@ export default function ProblemDetail() {
     );
   }
 
-  const cat = categoryMap[problem.category];
-  const isLearned = learnedSet.includes(problem.id);
+  const cat = categoryMap[meta.category];
+  const isLearned = learnedSet.has(meta.id);
   const showEditor = !panelVisibility.approach || !panelVisibility.code;
+
+  if (loading && isDetailed(numericId)) {
+    return (
+      <div className="container max-w-3xl mx-auto py-24 text-center">
+        <p className="h-display text-3xl text-ink-100">加载中…</p>
+        <p className="mt-3 text-ink-400">正在读取第 {id} 题讲解。</p>
+      </div>
+    );
+  }
+
+  const problem = detail ?? makePlaceholder(meta);
 
   const related = (problem.related ?? [])
     .map((rid) => problemById.get(rid))
@@ -90,13 +150,19 @@ export default function ProblemDetail() {
         </button>
         <div className="flex items-center gap-2">
           {prev && (
-            <Link to={`/problems/${prev.id}`} className="btn-ghost border-ink-700">
+            <Link
+              to={`/problems/${prev.id}`}
+              className="btn-ghost border-ink-700"
+            >
               <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.5} />
               <span className="hidden sm:inline truncate max-w-[160px]">{prev.title}</span>
             </Link>
           )}
           {next && (
-            <Link to={`/problems/${next.id}`} className="btn-ghost border-ink-700">
+            <Link
+              to={`/problems/${next.id}`}
+              className="btn-ghost border-ink-700"
+            >
               <span className="hidden sm:inline truncate max-w-[160px]">{next.title}</span>
               <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
             </Link>
@@ -111,30 +177,34 @@ export default function ProblemDetail() {
             <div className="flex items-center gap-3 text-sm text-ink-400 mb-3">
               <span className="inline-flex items-center gap-1 font-mono">
                 <Hash className="h-3.5 w-3.5" strokeWidth={1.5} />
-                {String(problem.id).padStart(3, "0")}
+                {String(meta.id).padStart(3, "0")}
               </span>
               <span className="text-ink-600">/</span>
-              <Link to={`/problems?category=${problem.category}`} className="hover:text-accent-gold">
+              <Link
+                to={`/problems?category=${meta.category}`}
+                className="hover:text-accent-gold"
+              >
                 {cat.title} · {cat.subtitle}
               </Link>
-              <DifficultyBadge difficulty={problem.difficulty} />
+              <DifficultyBadge difficulty={meta.difficulty} />
               <a
                 href={problem.leetcodeUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="ml-auto inline-flex items-center gap-1 text-ink-300 hover:text-accent-gold"
               >
-                LeetCode 原题 <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} />
+                LeetCode 原题{" "}
+                <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} />
               </a>
             </div>
             <h1 className="h-display text-4xl lg:text-5xl text-ink-100 leading-tight">
-              {problem.title}
+              {meta.title}
             </h1>
-            <p className="mt-2 text-ink-400 italic font-serif text-lg">{problem.titleEn}</p>
+            <p className="mt-2 text-ink-400 italic font-serif text-lg">{meta.titleEn}</p>
 
             <div className="mt-6 flex items-center gap-3">
               <button
-                onClick={() => toggleLearned(problem.id)}
+                onClick={() => toggleLearned(meta.id)}
                 className={`inline-flex items-center gap-2 px-4 py-2 text-sm rounded-md border transition-colors ${
                   isLearned
                     ? "bg-accent-gold text-ink-950 border-accent-gold"
@@ -164,8 +234,16 @@ export default function ProblemDetail() {
           <section className="mb-10">
             <SectionHeading no="02" title="复杂度分析" />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 not-prose">
-              <ComplexityBox icon={<Clock className="h-4 w-4" strokeWidth={1.5} />} label="时间复杂度" value={problem.complexity.time} />
-              <ComplexityBox icon={<HardDrive className="h-4 w-4" strokeWidth={1.5} />} label="空间复杂度" value={problem.complexity.space} />
+              <ComplexityBox
+                icon={<Clock className="h-4 w-4" strokeWidth={1.5} />}
+                label="时间复杂度"
+                value={problem.complexity.time}
+              />
+              <ComplexityBox
+                icon={<HardDrive className="h-4 w-4" strokeWidth={1.5} />}
+                label="空间复杂度"
+                value={problem.complexity.space}
+              />
             </div>
             {problem.complexity.note && (
               <p className="mt-3 text-sm text-ink-400 italic">{problem.complexity.note}</p>
@@ -209,7 +287,7 @@ export default function ProblemDetail() {
             title="最优思路"
             subtitle="One-liner Insight"
             visible={panelVisibility.approach}
-            onToggle={() => togglePanel(problem.id, "approach")}
+            onToggle={() => togglePanel(meta.id, "approach")}
             hiddenPlaceholder={
               <p className="text-sm text-ink-500 italic">
                 思路已隐藏。请独立思考一下，再回来对照。
@@ -227,14 +305,18 @@ export default function ProblemDetail() {
             title="代码实现"
             subtitle={`Multi-language · ${problem.code.length} variants`}
             visible={panelVisibility.code}
-            onToggle={() => togglePanel(problem.id, "code")}
+            onToggle={() => togglePanel(meta.id, "code")}
             hiddenPlaceholder={
               <p className="text-sm text-ink-500 italic">
                 代码已隐藏。请试着自己实现一下，下方有空白编辑器。
               </p>
             }
           >
-            <CodeTabs snippets={problem.code} active={activeLang} onChange={setActiveLang} />
+            <CodeTabs
+              snippets={problem.code}
+              active={activeLang}
+              onChange={setActiveLang}
+            />
           </CollapsiblePanel>
 
           {showEditor && (
@@ -244,7 +326,7 @@ export default function ProblemDetail() {
                 onLanguageChange={(l) => setEditorLang(l)}
                 value={editorValue}
                 onChange={onEditorChange}
-                starterTemplate={starterFor(editorLang, problem.title)}
+                starterTemplate={starterFor(editorLang, meta.title)}
               />
               <p className="mt-2 text-[11px] font-mono text-ink-500 text-right">
                 草稿自动保存到本地浏览器

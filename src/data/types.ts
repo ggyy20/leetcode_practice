@@ -24,6 +24,18 @@ export interface Problem {
   leetcodeUrl: string;
 }
 
+export interface ProblemDetail {
+  leetcodeUrl: string;
+  description: string;
+  approachOneLiner: string;
+  approach: string;
+  complexity: { time: string; space: string; note?: string };
+  code: CodeSnippet[];
+  related?: number[];
+}
+
+export type ProblemFull = Problem;
+
 export const languageLabels: Record<Language, string> = {
   java: "Java",
   python: "Python",
