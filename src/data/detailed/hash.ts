@@ -81,7 +81,7 @@ public:
       },
       {
         language: "javascript",
-        code: `var twoSum = function(nums, target) {
+        code: `const twoSum = function(nums, target) {
     const map = new Map();
     for (let i = 0; i < nums.length; i++) {
         const need = target - nums[i];
@@ -174,7 +174,7 @@ public:
       },
       {
         language: "javascript",
-        code: `var groupAnagrams = function(strs) {
+        code: `const groupAnagrams = function(strs) {
     const map = new Map();
     for (const s of strs) {
         const key = [...s].sort().join('');
@@ -278,7 +278,7 @@ public:
       },
       {
         language: "javascript",
-        code: `var longestConsecutive = function(nums) {
+        code: `const longestConsecutive = function(nums) {
     const s = new Set(nums);
     let best = 0;
     for (const x of s) {
@@ -309,3 +309,4 @@ public:
   },
 
 ];
+
